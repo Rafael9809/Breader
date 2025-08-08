@@ -1,0 +1,135 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+package com.example.breader
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.example.breader.repo.LibraryRepository
+import com.example.breader.ui.screens.LibraryScreen
+import com.example.breader.ui.screens.PdfReaderScreen
+import com.example.breader.ui.screens.SettingsScreen
+import com.example.breader.ui.screens.TxtReaderScreen
+import com.example.breader.ui.theme.BreaderTheme
+import kotlinx.coroutines.launch
+
+sealed interface Screen {
+    data object Library: Screen
+    data class Reader(val uri: Uri, val mime: String?): Screen
+    data object Settings: Screen
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            BreaderTheme {
+                val snackbar = remember { SnackbarHostState() }
+                val repo = remember { LibraryRepository(applicationContext) }
+                var currentScreen: Screen by remember { mutableStateOf(Screen.Library) }
+                val scope = rememberCoroutineScope()
+
+                val openDoc = rememberLauncherForActivityResult(
+                    contract = ActivityResultContracts.OpenDocument()
+                ) { uri ->
+                    if (uri != null) {
+                        contentResolver.takePersistableUriPermission(
+                            uri,
+                            Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        )
+                        val mime = contentResolver.getType(uri)
+                        repo.addOrUpdateFromUri(uri, mime)
+                        currentScreen = Screen.Reader(uri, mime)
+                    }
+                }
+
+                val startData = intent?.data
+                LaunchedEffect(startData) {
+                    if (startData != null) {
+                        val mime = contentResolver.getType(startData)
+                        repo.addOrUpdateFromUri(startData, mime)
+                        currentScreen = Screen.Reader(startData, mime)
+                    }
+                }
+
+                Scaffold(
+                    modifier = Modifier.fillMaxSize(),
+                    topBar = {
+                        TopAppBar(
+                            title = { Text(text = "Breader") },
+                            actions = {
+                                IconButton(onClick = { currentScreen = Screen.Settings }) {
+                                    Icon(Icons.Default.Settings, contentDescription = "Settings")
+                                }
+                            }
+                        )
+                    },
+                    snackbarHost = { SnackbarHost(hostState = snackbar) }
+                ) { padding ->
+                    when (val s = currentScreen) {
+                        is Screen.Library -> LibraryScreen(
+                            padding = padding,
+                            items = repo.getBooks(),
+                            onImport = {
+                                openDoc.launch(arrayOf(
+                                    "application/pdf",
+                                    "text/plain",
+                                    "application/epub+zip"
+                                ))
+                            },
+                            onOpen = { book ->
+                                currentScreen = Screen.Reader(book.uri, book.mime)
+                            }
+                        )
+                        is Screen.Reader -> ReaderRouter(
+                            uri = s.uri,
+                            mime = s.mime,
+                            onBack = { currentScreen = Screen.Library },
+                            snackbar = snackbar
+                        )
+                        is Screen.Settings -> SettingsScreen(
+                            padding = padding,
+                            onBack = { currentScreen = Screen.Library },
+                            repo = repo
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReaderRouter(uri: Uri, mime: String?, onBack: () -> Unit, snackbar: SnackbarHostState) {
+    val m = (mime ?: "").lowercase()
+    when {
+        m.contains("pdf") -> PdfReaderScreen(uri = uri, onBack = onBack, snackbar = snackbar)
+        m.contains("text") || m.contains("plain") || uri.toString().endsWith(".txt") ->
+            TxtReaderScreen(uri = uri, onBack = onBack, snackbar = snackbar)
+        else -> TxtReaderScreen(uri = uri, onBack = onBack, snackbar = snackbar)
+    }
+}
