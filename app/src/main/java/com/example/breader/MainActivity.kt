@@ -16,6 +16,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+// Removed bottom navigation bar per prompt6: only top bar icons
+import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -25,6 +27,10 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -50,7 +56,12 @@ class MainActivity : ComponentActivity() {
             BreaderTheme {
                 val snackbar = remember { SnackbarHostState() }
                 val repo = remember { LibraryRepository(applicationContext) }
+                // Biblioteca: lista observable de libros
+                val books = remember { mutableStateOf(repo.getBooks()) }
                 var currentScreen: Screen by remember { mutableStateOf(Screen.Library) }
+                // Selection mode y elementos seleccionados para Biblioteca
+                val selectionMode = remember { mutableStateOf(false) }
+                val selectedIds: SnapshotStateList<String> = remember { mutableStateListOf() }
                 val scope = rememberCoroutineScope()
 
                 val openDoc = rememberLauncherForActivityResult(
@@ -63,6 +74,8 @@ class MainActivity : ComponentActivity() {
                         )
                         val mime = contentResolver.getType(uri)
                         repo.addOrUpdateFromUri(uri, mime)
+                        // Refrescar lista tras importar
+                        books.value = repo.getBooks()
                         currentScreen = Screen.Reader(uri, mime)
                     }
                 }
@@ -79,21 +92,47 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
                     topBar = {
-                        TopAppBar(
-                            title = { Text(text = "Breader") },
-                            actions = {
-                                IconButton(onClick = { currentScreen = Screen.Settings }) {
-                                    Icon(Icons.Default.Settings, contentDescription = "Settings")
+                        // Hide main TopAppBar on Reader screens to let reader adapt to full screen
+                        if (currentScreen !is Screen.Reader) {
+                            TopAppBar(
+                                title = { Text(text = "Breader") },
+                                actions = {
+                                    // Library selection mode actions
+                                    if (currentScreen is Screen.Library && selectionMode.value) {
+                                        IconButton(onClick = {
+                                            // Delete selected books
+                                            selectedIds.toList().forEach { repo.remove(it) }
+                                            selectedIds.clear()
+                                            selectionMode.value = false
+                                            // Refrescar lista tras eliminación
+                                            books.value = repo.getBooks()
+                                        }) {
+                                            Icon(Icons.Filled.Delete, contentDescription = "Eliminar seleccionados")
+                                        }
+                                        IconButton(onClick = {
+                                            // Exit selection mode
+                                            selectedIds.clear()
+                                            selectionMode.value = false
+                                        }) {
+                                            Icon(Icons.Filled.Close, contentDescription = "Salir selección")
+                                        }
+                                    }
+                                    IconButton(onClick = { currentScreen = Screen.Library }) {
+                                        Icon(Icons.Filled.Home, contentDescription = "Biblioteca")
+                                    }
+                                    IconButton(onClick = { currentScreen = Screen.Settings }) {
+                                        Icon(Icons.Filled.Settings, contentDescription = "Settings")
+                                    }
                                 }
-                            }
-                        )
+                            )
+                        }
                     },
                     snackbarHost = { SnackbarHost(hostState = snackbar) }
                 ) { padding ->
                     when (val s = currentScreen) {
                         is Screen.Library -> LibraryScreen(
                             padding = padding,
-                            items = repo.getBooks(),
+                            items = books.value,
                             onImport = {
                                 openDoc.launch(arrayOf(
                                     "application/pdf",
@@ -103,7 +142,9 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpen = { book ->
                                 currentScreen = Screen.Reader(book.uri, book.mime)
-                            }
+                            },
+                            selectionMode = selectionMode,
+                            selectedIds = selectedIds
                         )
                         is Screen.Reader -> ReaderRouter(
                             uri = s.uri,

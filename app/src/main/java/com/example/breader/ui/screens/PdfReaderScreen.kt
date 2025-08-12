@@ -24,6 +24,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
@@ -43,6 +49,10 @@ fun PdfReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
     val context = LocalContext.current
     val pages = remember { mutableStateListOf<Bitmap>() }
     val doublePage = remember { mutableStateOf(false) }
+    // Toggle between vertical scroll and horizontal swipe paging
+    val horizontalPaging = remember { mutableStateOf(false) }
+    // Current page index for horizontal paging
+    val pageIndex = remember { mutableStateOf(0) }
 
     LaunchedEffect(uri) {
         try {
@@ -74,6 +84,14 @@ fun PdfReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
                     IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
                 },
                 actions = {
+                    // Toggle horizontal paging mode
+                    IconButton(onClick = { horizontalPaging.value = !horizontalPaging.value }) {
+                        Icon(
+                            imageVector = Icons.Default.SwapHoriz,
+                            contentDescription = if (horizontalPaging.value) "Desplazamiento vertical" else "Desplazamiento horizontal"
+                        )
+                    }
+                    // Toggle double page view
                     androidx.compose.material3.FilterChip(
                         selected = doublePage.value,
                         onClick = { doublePage.value = !doublePage.value },
@@ -84,7 +102,31 @@ fun PdfReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
         },
         snackbarHost = { SnackbarHost(hostState = snackbar) }
     ) { padding ->
-        if (doublePage.value) {
+        // Horizontal swipe paging mode
+        if (horizontalPaging.value) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectHorizontalDragGestures { change, dragAmount ->
+                            if (dragAmount < -50f && pageIndex.value < pages.size - 1) {
+                                pageIndex.value += 1
+                            } else if (dragAmount > 50f && pageIndex.value > 0) {
+                                pageIndex.value -= 1
+                            }
+                            change.consume()
+                        }
+                    }
+            ) {
+                pages.getOrNull(pageIndex.value)?.let { bmp ->
+                    Image(
+                        bitmap = bmp.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
+        } else if (doublePage.value) {
             LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
                 items(pages.chunked(2)) { pair ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
