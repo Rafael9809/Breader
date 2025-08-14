@@ -39,6 +39,7 @@ import com.example.breader.repo.LibraryRepository
 import com.example.breader.ui.screens.LibraryScreen
 import com.example.breader.ui.screens.PdfReaderScreen
 import com.example.breader.ui.screens.SettingsScreen
+import com.example.breader.ui.screens.EpubReaderScreen
 import com.example.breader.ui.screens.TxtReaderScreen
 import com.example.breader.ui.theme.BreaderTheme
 import kotlinx.coroutines.launch
@@ -179,6 +180,8 @@ private fun ReaderRouter(uri: Uri, mime: String?, onBack: () -> Unit, snackbar: 
     val m = (mime ?: "").lowercase()
     when {
         m.contains("pdf") -> PdfReaderScreen(uri = uri, onBack = onBack, snackbar = snackbar)
+        m.contains("epub") || uri.toString().lowercase().endsWith(".epub") ->
+            EpubReaderScreen(uri = uri, onBack = onBack, snackbar = snackbar)
         m.contains("text") || m.contains("plain") || uri.toString().endsWith(".txt") ->
             TxtReaderScreen(uri = uri, onBack = onBack, snackbar = snackbar)
         else -> TxtReaderScreen(uri = uri, onBack = onBack, snackbar = snackbar)
