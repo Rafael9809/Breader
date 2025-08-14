@@ -100,6 +100,13 @@ class MainActivity : ComponentActivity() {
                                     // Library selection mode actions
                                     if (currentScreen is Screen.Library && selectionMode.value) {
                                         IconButton(onClick = {
+                                            // Exit selection mode
+                                            selectedIds.clear()
+                                            selectionMode.value = false
+                                        }) {
+                                            Icon(Icons.Filled.Close, contentDescription = "Salir selección")
+                                        }
+                                        IconButton(onClick = {
                                             // Delete selected books
                                             selectedIds.toList().forEach { repo.remove(it) }
                                             selectedIds.clear()
@@ -108,13 +115,6 @@ class MainActivity : ComponentActivity() {
                                             books.value = repo.getBooks()
                                         }) {
                                             Icon(Icons.Filled.Delete, contentDescription = "Eliminar seleccionados")
-                                        }
-                                        IconButton(onClick = {
-                                            // Exit selection mode
-                                            selectedIds.clear()
-                                            selectionMode.value = false
-                                        }) {
-                                            Icon(Icons.Filled.Close, contentDescription = "Salir selección")
                                         }
                                     }
                                     IconButton(onClick = { currentScreen = Screen.Library }) {
