@@ -28,7 +28,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -126,28 +128,32 @@ fun PdfReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
     ) { padding ->
         // Horizontal swipe paging mode
         if (horizontalPaging.value) {
-            Box(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (darkMode.value) Color.Black else Color.Transparent)
-                    .pointerInput(Unit) {
-                        detectHorizontalDragGestures { change, dragAmount ->
-                            if (dragAmount < -50f && pageIndex.value < pages.size - 1) {
-                                pageIndex.value += 1
-                            } else if (dragAmount > 50f && pageIndex.value > 0) {
-                                pageIndex.value -= 1
-                            }
-                            change.consume()
-                        }
-                    }
             ) {
-                pages.getOrNull(pageIndex.value)?.let { bmp ->
-                    Image(
-                        bitmap = bmp.asImageBitmap(),
-                        contentDescription = null,
-                        modifier = Modifier.fillMaxSize(),
-                        colorFilter = if (darkMode.value) ColorFilter.colorMatrix(invertMatrix) else null
-                    )
+                val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(widthPx) {
+                            detectTapGestures { offset ->
+                                when {
+                                    offset.x > widthPx * 0.8f && pageIndex.value < pages.size - 1 -> pageIndex.value += 1
+                                    offset.x < widthPx * 0.2f && pageIndex.value > 0 -> pageIndex.value -= 1
+                                }
+                            }
+                        }
+                ) {
+                    pages.getOrNull(pageIndex.value)?.let { bmp ->
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            colorFilter = if (darkMode.value) ColorFilter.colorMatrix(invertMatrix) else null
+                        )
+                    }
                 }
             }
         } else if (doublePage.value) {
