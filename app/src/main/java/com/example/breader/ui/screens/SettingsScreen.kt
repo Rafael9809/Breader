@@ -22,10 +22,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
 import com.example.breader.repo.LibraryRepository
 
 @Composable
-fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, repo: LibraryRepository) {
+fun SettingsScreen(
+    padding: PaddingValues,
+    onBack: () -> Unit,
+    repo: LibraryRepository,
+    darkMode: Boolean,
+    onDarkModeChange: (Boolean) -> Unit
+) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE) }
     val apiKey = remember { mutableStateOf(prefs.getString("llm_api_key", "") ?: "") }
@@ -46,6 +57,23 @@ fun SettingsScreen(padding: PaddingValues, onBack: () -> Unit, repo: LibraryRepo
             Button(onClick = {
                 prefs.edit().putString("llm_api_key", apiKey.value).putString("llm_endpoint", endpoint.value).apply()
             }) { Text("Guardar") }
+
+            // Toggle app-wide light/dark theme
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("Tema oscuro")
+                Switch(
+                    checked = darkMode,
+                    onCheckedChange = { newValue ->
+                        onDarkModeChange(newValue)
+                    }
+                )
+            }
 
             Text("\nSincronización (pendiente): Dropbox/Drive/Calibre")
         }

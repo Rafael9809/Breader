@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import com.example.breader.repo.LibraryRepository
 import com.example.breader.ui.screens.LibraryScreen
 import com.example.breader.ui.screens.PdfReaderScreen
@@ -53,7 +54,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            BreaderTheme {
+            // Read theme preference and keep in state
+            val context = LocalContext.current
+            val settingsPrefs = context.getSharedPreferences("settings", android.content.Context.MODE_PRIVATE)
+            val darkThemeState = remember { mutableStateOf(settingsPrefs.getBoolean("dark_mode", false)) }
+            BreaderTheme(darkTheme = darkThemeState.value) {
                 val snackbar = remember { SnackbarHostState() }
                 val repo = remember { LibraryRepository(applicationContext) }
                 // Biblioteca: lista observable de libros
@@ -155,7 +160,12 @@ class MainActivity : ComponentActivity() {
                         is Screen.Settings -> SettingsScreen(
                             padding = padding,
                             onBack = { currentScreen = Screen.Library },
-                            repo = repo
+                            repo = repo,
+                            darkMode = darkThemeState.value,
+                            onDarkModeChange = { newValue ->
+                                settingsPrefs.edit().putBoolean("dark_mode", newValue).apply()
+                                darkThemeState.value = newValue
+                            }
                         )
                     }
                 }
