@@ -42,6 +42,12 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -53,6 +59,15 @@ fun PdfReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
     val horizontalPaging = remember { mutableStateOf(false) }
     // Current page index for horizontal paging
     val pageIndex = remember { mutableStateOf(0) }
+    // Light/Dark mode toggle for document
+    val darkMode = remember { mutableStateOf(false) }
+    // Color matrix to invert page colors
+    val invertMatrix = ColorMatrix(floatArrayOf(
+        -1f, 0f, 0f, 0f, 255f,
+         0f,-1f, 0f, 0f, 255f,
+         0f, 0f,-1f, 0f, 255f,
+         0f, 0f, 0f, 1f,   0f
+    ))
 
     LaunchedEffect(uri) {
         try {
@@ -84,6 +99,13 @@ fun PdfReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
                     IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
                 },
                 actions = {
+                    // Toggle light/dark mode
+                    IconButton(onClick = { darkMode.value = !darkMode.value }) {
+                        Icon(
+                            imageVector = if (darkMode.value) Icons.Default.LightMode else Icons.Default.DarkMode,
+                            contentDescription = if (darkMode.value) "Modo claro" else "Modo oscuro"
+                        )
+                    }
                     // Toggle horizontal paging mode
                     IconButton(onClick = { horizontalPaging.value = !horizontalPaging.value }) {
                         Icon(
@@ -107,6 +129,7 @@ fun PdfReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
+                    .background(if (darkMode.value) Color.Black else Color.Transparent)
                     .pointerInput(Unit) {
                         detectHorizontalDragGestures { change, dragAmount ->
                             if (dragAmount < -50f && pageIndex.value < pages.size - 1) {
@@ -122,38 +145,52 @@ fun PdfReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
                     Image(
                         bitmap = bmp.asImageBitmap(),
                         contentDescription = null,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        colorFilter = if (darkMode.value) ColorFilter.colorMatrix(invertMatrix) else null
                     )
                 }
             }
         } else if (doublePage.value) {
-            LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (darkMode.value) Color.Black else Color.Transparent)
+                    .padding(padding)
+            ) {
                 items(pages.chunked(2)) { pair ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         pair.getOrNull(0)?.let { bmp ->
                             Image(
                                 bitmap = bmp.asImageBitmap(),
                                 contentDescription = null,
-                                modifier = Modifier.weight(1f).padding(4.dp)
+                                modifier = Modifier.weight(1f).padding(4.dp),
+                                colorFilter = if (darkMode.value) ColorFilter.colorMatrix(invertMatrix) else null
                             )
                         }
                         pair.getOrNull(1)?.let { bmp ->
                             Image(
                                 bitmap = bmp.asImageBitmap(),
                                 contentDescription = null,
-                                modifier = Modifier.weight(1f).padding(4.dp)
+                                modifier = Modifier.weight(1f).padding(4.dp),
+                                colorFilter = if (darkMode.value) ColorFilter.colorMatrix(invertMatrix) else null
                             )
                         }
                     }
                 }
             }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(if (darkMode.value) Color.Black else Color.Transparent)
+                    .padding(padding)
+            ) {
                 items(pages) { bmp ->
                     Image(
                         bitmap = bmp.asImageBitmap(),
                         contentDescription = null,
-                        modifier = Modifier.padding(4.dp)
+                        modifier = Modifier.padding(4.dp),
+                        colorFilter = if (darkMode.value) ColorFilter.colorMatrix(invertMatrix) else null
                     )
                 }
             }

@@ -11,6 +11,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +38,8 @@ import kotlinx.coroutines.launch
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.Locale
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 
 @Composable
 fun TxtReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
@@ -54,6 +58,9 @@ fun TxtReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
     DisposableEffect(Unit) {
         onDispose { tts.stop(); tts.shutdown() }
     }
+
+    // Light/Dark mode toggle for document
+    val darkMode = remember { mutableStateOf(false) }
 
     LaunchedEffect(uri) {
         scope.launch(Dispatchers.IO) {
@@ -77,13 +84,19 @@ fun TxtReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
                     IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
                 },
                 actions = {
+                    // Toggle light/dark mode
+                    IconButton(onClick = { darkMode.value = !darkMode.value }) {
+                        Icon(
+                            imageVector = if (darkMode.value) Icons.Default.LightMode else Icons.Default.DarkMode,
+                            contentDescription = if (darkMode.value) "Modo claro" else "Modo oscuro"
+                        )
+                    }
+                    // Read aloud
                     IconButton(onClick = {
                         val text = linesState.value.joinToString("\n")
                         if (text.isNotBlank() && ttsEnabled.value) {
-                            @Suppress("DEPRECATION")
-                            tts.setLanguage(Locale.getDefault())
-                            @Suppress("DEPRECATION")
-                            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "txt")
+                            @Suppress("DEPRECATION") tts.setLanguage(Locale.getDefault())
+                            @Suppress("DEPRECATION") tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "txt")
                         }
                     }) {
                         Icon(Icons.Default.PlayArrow, contentDescription = "Leer en voz alta")
@@ -96,6 +109,7 @@ fun TxtReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
+                .background(if (darkMode.value) Color.Black else Color.White)
                 .padding(padding)
                 .pointerInput(Unit) {
                     detectVerticalDragGestures { change, dragAmount ->
@@ -124,6 +138,7 @@ fun TxtReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
             items(linesState.value) { line ->
                 Text(
                     text = line,
+                    color = if (darkMode.value) Color.White else MaterialTheme.colorScheme.onBackground,
                     style = MaterialTheme.typography.bodyLarge.copy(fontSize = fontSizeSp.floatValue.sp),
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
