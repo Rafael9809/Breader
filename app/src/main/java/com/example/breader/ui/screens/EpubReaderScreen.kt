@@ -43,8 +43,6 @@ fun EpubReaderScreen(
     val context = LocalContext.current
     val htmlState = remember { mutableStateOf<String?>(null) }
     val chaptersState = remember { mutableStateOf<List<String>>(emptyList()) }
-    // Toggle between vertical scroll and horizontal paging (default horizontal)
-    val horizontalPaging = remember { mutableStateOf(true) }
     val chapterIndex = remember { mutableStateOf(initialChapter) }
     LaunchedEffect(uri) {
         try {
@@ -80,60 +78,40 @@ fun EpubReaderScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = null)
                     }
                 },
-                actions = {
-                    IconButton(onClick = { horizontalPaging.value = !horizontalPaging.value }) {
-                        Icon(
-                            imageVector = Icons.Default.SwapHoriz,
-                            contentDescription = if (horizontalPaging.value) "Desplazamiento vertical" else "Desplazamiento horizontal"
-                        )
-                    }
-                }
+                // No actions
             )
         },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
-        if (horizontalPaging.value) {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.White)
-                    .padding(padding)
-            ) {
-                val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
-                Box(modifier = Modifier.fillMaxSize()) {
-                    AndroidView(
-                        factory = { ctx -> WebView(ctx).apply { settings.javaScriptEnabled = true } },
-                        update = { webView ->
-                            val content = chaptersState.value.getOrNull(chapterIndex.value) ?: ""
-                            webView.loadDataWithBaseURL(null, content, "text/html", "UTF-8", null)
-                        },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    // Overlay for detecting taps in corners
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(Unit) {
-                                detectTapGestures { offset: Offset ->
-                                    when {
-                                        offset.x > widthPx * 0.8f && chapterIndex.value < chaptersState.value.size - 1 -> chapterIndex.value++
-                                        offset.x < widthPx * 0.2f && chapterIndex.value > 0 -> chapterIndex.value--
-                                    }
-                                }
-                            }
-                    )
-                }
-            }
-        } else {
-            htmlState.value?.let { html ->
+        // Horizontal paging only
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White)
+                .padding(padding)
+        ) {
+            val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+            Box(modifier = Modifier.fillMaxSize()) {
                 AndroidView(
-                    factory = { ctx ->
-                        WebView(ctx).apply { settings.javaScriptEnabled = true }
+                    factory = { ctx -> WebView(ctx).apply { settings.javaScriptEnabled = true } },
+                    update = { webView ->
+                        val content = chaptersState.value.getOrNull(chapterIndex.value) ?: ""
+                        webView.loadDataWithBaseURL(null, content, "text/html", "UTF-8", null)
                     },
-                    update = { webView -> webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null) },
+                    modifier = Modifier.fillMaxSize()
+                )
+                // Overlay for detecting taps in corners
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
+                        .pointerInput(Unit) {
+                            detectTapGestures { offset: Offset ->
+                                when {
+                                    offset.x > widthPx * 0.8f && chapterIndex.value < chaptersState.value.size - 1 -> chapterIndex.value++
+                                    offset.x < widthPx * 0.2f && chapterIndex.value > 0 -> chapterIndex.value--
+                                }
+                            }
+                        }
                 )
             }
         }

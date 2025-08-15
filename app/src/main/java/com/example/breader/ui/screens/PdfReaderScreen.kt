@@ -31,8 +31,12 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -66,6 +70,14 @@ fun PdfReaderScreen(
     val horizontalPaging = remember { mutableStateOf(true) }
     // Current page index for horizontal paging
     val pageIndex = remember { mutableStateOf(initialPage) }
+    // Scroll state for vertical modes (single and double page scroll)
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = initialPage)
+    // Sync page index when scrolling vertically
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.firstVisibleItemIndex }
+            .distinctUntilChanged()
+            .collect { idx -> pageIndex.value = idx }
+    }
     // Light/Dark mode toggle for document
     val darkMode = remember { mutableStateOf(false) }
     // Color matrix to invert page colors
@@ -103,7 +115,9 @@ fun PdfReaderScreen(
             TopAppBar(
                 title = { Text("PDF") },
                 navigationIcon = {
-                    IconButton(onClick = { onExit(pageIndex.value) }) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
+                    IconButton(onClick = { onExit(pageIndex.value) }) {
+                        Icon(Icons.Default.ArrowBack, contentDescription = null)
+                    }
                 },
                 actions = {
                     // Toggle light/dark mode
@@ -150,19 +164,20 @@ fun PdfReaderScreen(
                                 }
                             }
                         }
-                ) {
-                    pages.getOrNull(pageIndex.value)?.let { bmp ->
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            colorFilter = if (darkMode.value) ColorFilter.colorMatrix(invertMatrix) else null
-                        )
+                    ) {
+                        pages.getOrNull(pageIndex.value)?.let { bmp ->
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                colorFilter = if (darkMode.value) ColorFilter.colorMatrix(invertMatrix) else null
+                            )
+                        }
                     }
                 }
-            }
         } else if (doublePage.value) {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (darkMode.value) Color.Black else Color.Transparent)
@@ -191,6 +206,7 @@ fun PdfReaderScreen(
             }
         } else {
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (darkMode.value) Color.Black else Color.Transparent)
