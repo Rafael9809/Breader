@@ -53,14 +53,19 @@ import androidx.compose.material.icons.filled.LightMode
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PdfReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
+fun PdfReaderScreen(
+    uri: Uri,
+    initialPage: Int,
+    onExit: (page: Int) -> Unit,
+    snackbar: SnackbarHostState
+) {
     val context = LocalContext.current
     val pages = remember { mutableStateListOf<Bitmap>() }
     val doublePage = remember { mutableStateOf(false) }
-    // Toggle between vertical scroll and horizontal swipe paging
-    val horizontalPaging = remember { mutableStateOf(false) }
+    // Toggle between vertical scroll and horizontal swipe paging (default horizontal)
+    val horizontalPaging = remember { mutableStateOf(true) }
     // Current page index for horizontal paging
-    val pageIndex = remember { mutableStateOf(0) }
+    val pageIndex = remember { mutableStateOf(initialPage) }
     // Light/Dark mode toggle for document
     val darkMode = remember { mutableStateOf(false) }
     // Color matrix to invert page colors
@@ -98,7 +103,7 @@ fun PdfReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
             TopAppBar(
                 title = { Text("PDF") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
+                    IconButton(onClick = { onExit(pageIndex.value) }) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
                 },
                 actions = {
                     // Toggle light/dark mode

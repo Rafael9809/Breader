@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
@@ -42,10 +43,16 @@ import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.Color
 
 @Composable
-fun TxtReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
+fun TxtReaderScreen(
+    uri: Uri,
+    initialLine: Int,
+    onExit: (line: Int) -> Unit,
+    snackbar: SnackbarHostState
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val linesState = remember { mutableStateOf<List<String>>(emptyList()) }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = initialLine)
     val fontSizeSp = remember { mutableFloatStateOf(18f) }
     val ttsEnabled = remember { mutableStateOf(false) }
 
@@ -81,7 +88,7 @@ fun TxtReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
             TopAppBar(
                 title = { Text("TXT") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
+                    IconButton(onClick = { onExit(listState.firstVisibleItemIndex) }) { Icon(Icons.Default.ArrowBack, contentDescription = null) }
                 },
                 actions = {
                     // Toggle light/dark mode
@@ -107,6 +114,7 @@ fun TxtReaderScreen(uri: Uri, onBack: () -> Unit, snackbar: SnackbarHostState) {
         snackbarHost = { SnackbarHost(hostState = snackbar) }
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .background(if (darkMode.value) Color.Black else Color.White)

@@ -36,14 +36,16 @@ import nl.siegmann.epublib.epub.EpubReader
 @Composable
 fun EpubReaderScreen(
     uri: Uri,
-    onBack: () -> Unit,
+    initialChapter: Int,
+    onExit: (chapter: Int) -> Unit,
     snackbar: SnackbarHostState
 ) {
     val context = LocalContext.current
     val htmlState = remember { mutableStateOf<String?>(null) }
     val chaptersState = remember { mutableStateOf<List<String>>(emptyList()) }
-    val horizontalPaging = remember { mutableStateOf(false) }
-    val chapterIndex = remember { mutableStateOf(0) }
+    // Toggle between vertical scroll and horizontal paging (default horizontal)
+    val horizontalPaging = remember { mutableStateOf(true) }
+    val chapterIndex = remember { mutableStateOf(initialChapter) }
     LaunchedEffect(uri) {
         try {
             context.contentResolver.openInputStream(uri)?.use { input ->
@@ -74,7 +76,7 @@ fun EpubReaderScreen(
             TopAppBar(
                 title = { Text("EPUB") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { onExit(chapterIndex.value) }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = null)
                     }
                 },

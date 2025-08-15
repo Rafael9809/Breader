@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 
 sealed interface Screen {
     data object Library: Screen
-    data class Reader(val uri: Uri, val mime: String?): Screen
+    data class Reader(val book: com.example.breader.model.Book): Screen
     data object Settings: Screen
 }
 
@@ -79,10 +79,9 @@ class MainActivity : ComponentActivity() {
                             Intent.FLAG_GRANT_READ_URI_PERMISSION
                         )
                         val mime = contentResolver.getType(uri)
-                        repo.addOrUpdateFromUri(uri, mime)
-                        // Refrescar lista tras importar
+                        val book = repo.addOrUpdateFromUri(uri, mime)
                         books.value = repo.getBooks()
-                        currentScreen = Screen.Reader(uri, mime)
+                        currentScreen = Screen.Reader(book)
                     }
                 }
 
@@ -90,8 +89,8 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(startData) {
                     if (startData != null) {
                         val mime = contentResolver.getType(startData)
-                        repo.addOrUpdateFromUri(startData, mime)
-                        currentScreen = Screen.Reader(startData, mime)
+                        val book = repo.addOrUpdateFromUri(startData, mime)
+                        currentScreen = Screen.Reader(book)
                     }
                 }
 
@@ -147,15 +146,18 @@ class MainActivity : ComponentActivity() {
                                 ))
                             },
                             onOpen = { book ->
-                                currentScreen = Screen.Reader(book.uri, book.mime)
+                                currentScreen = Screen.Reader(book)
                             },
                             selectionMode = selectionMode,
                             selectedIds = selectedIds
                         )
                         is Screen.Reader -> ReaderRouter(
-                            uri = s.uri,
-                            mime = s.mime,
-                            onBack = { currentScreen = Screen.Library },
+                            book = s.book,
+                            onExit = { pos ->
+                                repo.updatePosition(s.book.id, pos.toLong())
+                                books.value = repo.getBooks()
+                                currentScreen = Screen.Library
+                            },
                             snackbar = snackbar
                         )
                         is Screen.Settings -> SettingsScreen(
@@ -176,14 +178,37 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun ReaderRouter(uri: Uri, mime: String?, onBack: () -> Unit, snackbar: SnackbarHostState) {
-    val m = (mime ?: "").lowercase()
+private fun ReaderRouter(
+    book: com.example.breader.model.Book,
+    onExit: (position: Long) -> Unit,
+    snackbar: SnackbarHostState
+) {
+    val uri = book.uri
+    val mime = (book.mime ?: "").lowercase()
     when {
-        m.contains("pdf") -> PdfReaderScreen(uri = uri, onBack = onBack, snackbar = snackbar)
-        m.contains("epub") || uri.toString().lowercase().endsWith(".epub") ->
-            EpubReaderScreen(uri = uri, onBack = onBack, snackbar = snackbar)
-        m.contains("text") || m.contains("plain") || uri.toString().endsWith(".txt") ->
-            TxtReaderScreen(uri = uri, onBack = onBack, snackbar = snackbar)
-        else -> TxtReaderScreen(uri = uri, onBack = onBack, snackbar = snackbar)
+        mime.contains("pdf") -> PdfReaderScreen(
+            uri = uri,
+            initialPage = book.lastPosition.toInt(),
+            onExit = { page -> onExit(page.toLong()) },
+            snackbar = snackbar
+        )
+        mime.contains("epub") || uri.toString().lowercase().endsWith(".epub") -> EpubReaderScreen(
+            uri = uri,
+            initialChapter = book.lastPosition.toInt(),
+            onExit = { ch -> onExit(ch.toLong()) },
+            snackbar = snackbar
+        )
+        mime.contains("text") || mime.contains("plain") || uri.toString().endsWith(".txt") -> TxtReaderScreen(
+            uri = uri,
+            initialLine = book.lastPosition.toInt(),
+            onExit = { line -> onExit(line.toLong()) },
+            snackbar = snackbar
+        )
+        else -> TxtReaderScreen(
+            uri = uri,
+            initialLine = book.lastPosition.toInt(),
+            onExit = { line -> onExit(line.toLong()) },
+            snackbar = snackbar
+        )
     }
 }
