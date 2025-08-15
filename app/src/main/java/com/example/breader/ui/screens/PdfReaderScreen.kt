@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -178,6 +181,7 @@ fun PdfReaderScreen(
         } else if (doublePage.value) {
             LazyColumn(
                 state = listState,
+                horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .fillMaxSize()
                     .background(if (darkMode.value) Color.Black else Color.Transparent)
@@ -213,10 +217,15 @@ fun PdfReaderScreen(
                     .padding(padding)
             ) {
                 items(pages) { bmp ->
+                    val ratio = bmp.width.toFloat() / bmp.height
                     Image(
                         bitmap = bmp.asImageBitmap(),
                         contentDescription = null,
-                        modifier = Modifier.padding(4.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(ratio)
+                            .padding(4.dp),
+                        contentScale = ContentScale.FillWidth,
                         colorFilter = if (darkMode.value) ColorFilter.colorMatrix(invertMatrix) else null
                     )
                 }
