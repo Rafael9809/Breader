@@ -68,7 +68,6 @@ fun PdfReaderScreen(
 ) {
     val context = LocalContext.current
     val pages = remember { mutableStateListOf<Bitmap>() }
-    val doublePage = remember { mutableStateOf(false) }
     // Toggle between vertical scroll and horizontal swipe paging (default horizontal)
     val horizontalPaging = remember { mutableStateOf(true) }
     // Current page index for horizontal paging
@@ -80,6 +79,12 @@ fun PdfReaderScreen(
         snapshotFlow { listState.firstVisibleItemIndex }
             .distinctUntilChanged()
             .collect { idx -> pageIndex.value = idx }
+    }
+    // When switching from horizontal to vertical, scroll to the current page
+    LaunchedEffect(horizontalPaging.value) {
+        if (!horizontalPaging.value) {
+            listState.scrollToItem(pageIndex.value)
+        }
     }
     // Light/Dark mode toggle for document
     val darkMode = remember { mutableStateOf(false) }
@@ -137,12 +142,6 @@ fun PdfReaderScreen(
                             contentDescription = if (horizontalPaging.value) "Desplazamiento vertical" else "Desplazamiento horizontal"
                         )
                     }
-                    // Toggle double page view
-                    androidx.compose.material3.FilterChip(
-                        selected = doublePage.value,
-                        onClick = { doublePage.value = !doublePage.value },
-                        label = { Text(if (doublePage.value) "Doble" else "Simple") }
-                    )
                 }
             )
         },
@@ -178,36 +177,6 @@ fun PdfReaderScreen(
                         }
                     }
                 }
-        } else if (doublePage.value) {
-            LazyColumn(
-                state = listState,
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(if (darkMode.value) Color.Black else Color.Transparent)
-                    .padding(padding)
-            ) {
-                items(pages.chunked(2)) { pair ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        pair.getOrNull(0)?.let { bmp ->
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = null,
-                                modifier = Modifier.weight(1f).padding(4.dp),
-                                colorFilter = if (darkMode.value) ColorFilter.colorMatrix(invertMatrix) else null
-                            )
-                        }
-                        pair.getOrNull(1)?.let { bmp ->
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = null,
-                                modifier = Modifier.weight(1f).padding(4.dp),
-                                colorFilter = if (darkMode.value) ColorFilter.colorMatrix(invertMatrix) else null
-                            )
-                        }
-                    }
-                }
-            }
         } else {
             LazyColumn(
                 state = listState,
