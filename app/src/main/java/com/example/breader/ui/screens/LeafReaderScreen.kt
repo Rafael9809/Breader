@@ -5,6 +5,7 @@ import android.net.Uri
 import android.util.Log
 import android.webkit.WebView
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -118,6 +119,7 @@ fun LeafReaderScreen(
                 .padding(paddingValues)
         ) {
             val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
+            val heightPx = with(LocalDensity.current) { maxHeight.toPx() }
             if (htmlContent.value == null) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text(text = "Cargando EPUB...")
@@ -139,6 +141,25 @@ fun LeafReaderScreen(
                                     }
                                     scrollPosition.value = webView.scrollY
                                 }
+                            }
+                            .pointerInput(heightPx) {
+                                var dragAccum = 0f
+                                detectVerticalDragGestures(
+                                    onVerticalDrag = { _, dragAmount ->
+                                        dragAccum += dragAmount
+                                    },
+                                    onDragEnd = {
+                                        when {
+                                            dragAccum < -heightPx * 0.25f -> webView.pageDown(false)
+                                            dragAccum > heightPx * 0.25f -> webView.pageUp(false)
+                                        }
+                                        scrollPosition.value = webView.scrollY
+                                        dragAccum = 0f
+                                    },
+                                    onDragCancel = {
+                                        dragAccum = 0f
+                                    }
+                                )
                             }
                     )
                 }
