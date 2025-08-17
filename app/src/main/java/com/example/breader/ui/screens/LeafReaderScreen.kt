@@ -23,11 +23,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import java.io.BufferedInputStream
 import nl.siegmann.epublib.epub.EpubReader
 
@@ -41,6 +45,7 @@ fun LeafReaderScreen(
     val context = LocalContext.current
     val htmlContent = remember { mutableStateOf<String?>(null) }
     val scrollPosition = remember { mutableStateOf(initialScroll) }
+    val selectionEnabled = remember { mutableStateOf(true) }
 
     LaunchedEffect(uri) {
         try {
@@ -90,13 +95,11 @@ fun LeafReaderScreen(
                     val h = v.height
                     val wv = v as WebView
                     when {
-                        // Tap derecho: avanza una página (alto de WebView)
                         event.x > w * 0.8f -> {
                             wv.scrollBy(0, h)
                             scrollPosition.value = wv.scrollY
                             return@setOnTouchListener true
                         }
-                        // Tap izquierdo: retrocede una página
                         event.x < w * 0.2f -> {
                             wv.scrollBy(0, -h)
                             scrollPosition.value = wv.scrollY
@@ -116,6 +119,29 @@ fun LeafReaderScreen(
         }
     }
 
+    // Control de selección de texto
+    LaunchedEffect(selectionEnabled.value) {
+        if (selectionEnabled.value) {
+            webView.setOnLongClickListener(null)
+            webView.isLongClickable = true
+            webView.evaluateJavascript(
+                "document.documentElement.style.userSelect='text';" +
+                "document.documentElement.style.webkitUserSelect='text';" +
+                "document.body.style.webkitTouchCallout='default';",
+                null
+            )
+        } else {
+            webView.setOnLongClickListener { true }
+            webView.isLongClickable = false
+            webView.evaluateJavascript(
+                "document.documentElement.style.userSelect='none';" +
+                "document.documentElement.style.webkitUserSelect='none';" +
+                "document.body.style.webkitTouchCallout='none';",
+                null
+            )
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -123,6 +149,14 @@ fun LeafReaderScreen(
                 navigationIcon = {
                     IconButton(onClick = { onExit(scrollPosition.value) }) {
                         Icon(Icons.Default.ArrowBack, contentDescription = null)
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { selectionEnabled.value = !selectionEnabled.value }) {
+                        Icon(
+                            imageVector = if (selectionEnabled.value) Icons.Default.LockOpen else Icons.Default.Lock,
+                            contentDescription = if (selectionEnabled.value) "Desactivar selección" else "Activar selección"
+                        )
                     }
                 }
             )
