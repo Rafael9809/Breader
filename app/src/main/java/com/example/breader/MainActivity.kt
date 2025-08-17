@@ -194,8 +194,8 @@ private fun ReaderRouter(
         )
         mime.contains("epub") || uri.toString().lowercase().endsWith(".epub") -> LeafReaderScreen(
             uri = uri,
-            initialChapter = book.lastPosition.toInt(),
-            onExit = { ch -> onExit(ch.toLong()) },
+            initialScroll = book.lastPosition.toInt(),
+            onExit = { pos -> onExit(pos.toLong()) },
             snackbar = snackbar
         )
         mime.contains("text") || mime.contains("plain") || uri.toString().endsWith(".txt") -> TxtReaderScreen(
