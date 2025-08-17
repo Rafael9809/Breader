@@ -39,7 +39,7 @@ import com.example.breader.repo.LibraryRepository
 import com.example.breader.ui.screens.LibraryScreen
 import com.example.breader.ui.screens.PdfReaderScreen
 import com.example.breader.ui.screens.SettingsScreen
-import com.example.breader.ui.screens.EpubReaderScreen
+import com.example.breader.ui.screens.LeafReaderScreen
 import com.example.breader.ui.screens.TxtReaderScreen
 import com.example.breader.ui.theme.BreaderTheme
 import kotlinx.coroutines.launch
@@ -192,7 +192,7 @@ private fun ReaderRouter(
             onExit = { page -> onExit(page.toLong()) },
             snackbar = snackbar
         )
-        mime.contains("epub") || uri.toString().lowercase().endsWith(".epub") -> EpubReaderScreen(
+        mime.contains("epub") || uri.toString().lowercase().endsWith(".epub") -> LeafReaderScreen(
             uri = uri,
             initialChapter = book.lastPosition.toInt(),
             onExit = { ch -> onExit(ch.toLong()) },

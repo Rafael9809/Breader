@@ -17,11 +17,11 @@ dependencyResolutionManagement {
         google()
         mavenCentral()
         // Explicit JCenter URL only for epublib-core (jcenter() is deprecated)
+        // Use JCenter for epublib (deprecated but still serves epublib artifacts)
+        jcenter()
+        // Repository for Readium R2 EPUB libraries
         maven {
-            url = uri("https://jcenter.bintray.com/")
-            content {
-                includeGroup("nl.siegmann.epublib")
-            }
+            url = uri("https://jitpack.io")
         }
     }
 }

@@ -51,9 +51,10 @@ dependencies {
     implementation(libs.androidx.material3)
     // Icons library for SwapHoriz and other material icons
     implementation("androidx.compose.material:material-icons-extended")
-    // EPUB library vendor-jar: please add epublib-core-3.1.jar into app/libs/
+    // EPUB library removed (epublib); integrating new EPUB reader (LeafReader)
+    implementation("io.coil-kt:coil-compose:2.3.0")
+    // EPUB support via local epublib JAR
     implementation(files("libs/epublib-core-3.1.jar"))
-    // Logging for epublib (SLF4J)
     implementation("org.slf4j:slf4j-api:1.7.36")
     implementation("org.slf4j:slf4j-android:1.7.36")
     testImplementation(libs.junit)
