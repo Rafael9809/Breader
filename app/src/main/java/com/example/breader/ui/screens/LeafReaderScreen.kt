@@ -4,8 +4,8 @@ package com.example.breader.ui.screens
 import android.net.Uri
 import android.util.Log
 import android.webkit.WebView
+import android.view.MotionEvent
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,8 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.viewinterop.AndroidView
@@ -33,11 +31,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import java.io.BufferedInputStream
 import nl.siegmann.epublib.epub.EpubReader
 
-/**
- * EPUB reader con paginación por pantalla:
- * - Toca a la derecha → página siguiente
- * - Toca a la izquierda → página anterior
- */
 @Composable
 fun LeafReaderScreen(
     uri: Uri,
@@ -90,6 +83,29 @@ fun LeafReaderScreen(
             settings.allowContentAccess = true
             settings.domStorageEnabled = true
             setBackgroundColor(android.graphics.Color.WHITE)
+            // Solo consumir taps en bordes para paginar
+            setOnTouchListener { v, event ->
+                if (event.action == MotionEvent.ACTION_UP) {
+                    val w = v.width
+                    val h = v.height
+                    val wv = v as WebView
+                    when {
+                        // Tap derecho: avanza una página (alto de WebView)
+                        event.x > w * 0.8f -> {
+                            wv.scrollBy(0, h)
+                            scrollPosition.value = wv.scrollY
+                            return@setOnTouchListener true
+                        }
+                        // Tap izquierdo: retrocede una página
+                        event.x < w * 0.2f -> {
+                            wv.scrollBy(0, -h)
+                            scrollPosition.value = wv.scrollY
+                            return@setOnTouchListener true
+                        }
+                    }
+                }
+                false
+            }
         }
     }
 
@@ -118,51 +134,18 @@ fun LeafReaderScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
-            val widthPx = with(LocalDensity.current) { maxWidth.toPx() }
-            val heightPx = with(LocalDensity.current) { maxHeight.toPx() }
             if (htmlContent.value == null) {
-                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text(text = "Cargando EPUB...")
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("Cargando EPUB...")
                 }
             } else {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    AndroidView(
-                        factory = { webView },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(widthPx) {
-                                detectTapGestures { offset: Offset ->
-                                    when {
-                                        offset.x > widthPx * 0.8f -> webView.pageDown(false)
-                                        offset.x < widthPx * 0.2f -> webView.pageUp(false)
-                                    }
-                                    scrollPosition.value = webView.scrollY
-                                }
-                            }
-                            .pointerInput(heightPx) {
-                                var dragAccum = 0f
-                                detectVerticalDragGestures(
-                                    onVerticalDrag = { _, dragAmount ->
-                                        dragAccum += dragAmount
-                                    },
-                                    onDragEnd = {
-                                        when {
-                                            dragAccum < -heightPx * 0.25f -> webView.pageDown(false)
-                                            dragAccum > heightPx * 0.25f -> webView.pageUp(false)
-                                        }
-                                        scrollPosition.value = webView.scrollY
-                                        dragAccum = 0f
-                                    },
-                                    onDragCancel = {
-                                        dragAccum = 0f
-                                    }
-                                )
-                            }
-                    )
-                }
+                AndroidView(
+                    factory = { webView },
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
     }
