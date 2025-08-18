@@ -21,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import android.content.Context
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -45,7 +46,9 @@ fun LeafReaderScreen(
     val context = LocalContext.current
     val htmlContent = remember { mutableStateOf<String?>(null) }
     val scrollPosition = remember { mutableStateOf(initialScroll) }
-    val selectionEnabled = remember { mutableStateOf(true) }
+    // Persistir estado de selección entre sesiones
+    val prefs = remember { context.getSharedPreferences("breader_prefs", Context.MODE_PRIVATE) }
+    val selectionEnabled = remember { mutableStateOf(prefs.getBoolean("epub_selection_enabled", false)) }
 
     LaunchedEffect(uri) {
         try {
@@ -152,7 +155,11 @@ fun LeafReaderScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { selectionEnabled.value = !selectionEnabled.value }) {
+                    IconButton(onClick = {
+                        val newValue = !selectionEnabled.value
+                        selectionEnabled.value = newValue
+                        prefs.edit().putBoolean("epub_selection_enabled", newValue).apply()
+                    }) {
                         Icon(
                             imageVector = if (selectionEnabled.value) Icons.Default.LockOpen else Icons.Default.Lock,
                             contentDescription = if (selectionEnabled.value) "Desactivar selección" else "Activar selección"
