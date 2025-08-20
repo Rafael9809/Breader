@@ -31,7 +31,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consumePositionChange
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -158,15 +160,41 @@ fun PdfReaderScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        // Drag gesture for paging (accumulate drag to detect swipe)
                         .pointerInput(widthPx) {
+                            var totalDrag = 0f
+                            val thresholdDrag = widthPx * 0.2f
+                            detectHorizontalDragGestures(
+                                onDragStart = { totalDrag = 0f },
+                                onHorizontalDrag = { change, dragAmount ->
+                                    totalDrag += dragAmount
+                                    if (totalDrag > thresholdDrag && pageIndex.value > 0) {
+                                        pageIndex.value--
+                                        totalDrag = 0f
+                                        change.consumePositionChange()
+                                    } else if (totalDrag < -thresholdDrag && pageIndex.value < pages.size - 1) {
+                                        pageIndex.value++
+                                        totalDrag = 0f
+                                        change.consumePositionChange()
+                                    }
+                                },
+                                onDragEnd = { /* no-op */ },
+                                onDragCancel = { /* no-op */ }
+                            )
+                        }
+                        // Tap gesture for paging (30% zones)
+                        .pointerInput(widthPx) {
+                            val thresholdTap = 0.3f
+                            val leftLimitTap = widthPx * thresholdTap
+                            val rightLimitTap = widthPx * (1 - thresholdTap)
                             detectTapGestures { offset ->
                                 when {
-                                    offset.x > widthPx * 0.8f && pageIndex.value < pages.size - 1 -> pageIndex.value += 1
-                                    offset.x < widthPx * 0.2f && pageIndex.value > 0 -> pageIndex.value -= 1
+                                    offset.x > rightLimitTap && pageIndex.value > 0 -> pageIndex.value++
+                                    offset.x < leftLimitTap && pageIndex.value < pages.size - 1 -> pageIndex.value--
                                 }
                             }
                         }
-                    ) {
+                ) {
                         pages.getOrNull(pageIndex.value)?.let { bmp ->
                             Image(
                                 bitmap = bmp.asImageBitmap(),
